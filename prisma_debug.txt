@@ -1,0 +1,767 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model ContactList {
+  id           String                @id @default(uuid())
+  workspaceId  String
+  name         String
+  description  String?
+  contactCount Int                   @default(0)
+  createdAt    DateTime              @default(now())
+  updatedAt    DateTime              @updatedAt
+  campaigns    CampaignContactList[]
+  contacts     ContactListMember[]
+
+  @@index([workspaceId])
+}
+
+model Contact {
+  id               String               @id @default(uuid())
+  workspaceId      String
+  email            String
+  firstName        String?
+  lastName         String?
+  company          String?
+  jobTitle         String?
+  phone            String?
+  linkedinUrl      String?
+  website          String?
+  customFields     Json?
+  tags             String[]
+  status           String               @default("active")
+  source           String               @default("manual")
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+  campaignContacts CampaignContact[]
+  lists            ContactListMember[]
+  conversations    UniboxConversation[]
+  conversions      Conversion[]
+  assignedToUser   User?                @relation(fields: [assignedTo], references: [id])
+  assignedTo       String?
+
+  @@unique([workspaceId, email])
+  @@index([workspaceId])
+  @@index([email])
+  @@index([status])
+}
+
+model ContactListMember {
+  id        String      @id @default(uuid())
+  contactId String
+  listId    String
+  addedAt   DateTime    @default(now())
+  contact   Contact     @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  list      ContactList @relation(fields: [listId], references: [id], onDelete: Cascade)
+
+  @@unique([contactId, listId])
+  @@index([contactId])
+  @@index([listId])
+}
+
+model EmailAccount {
+  id                        String                 @id @default(uuid())
+  workspaceId               String
+  email                     String
+  displayName               String
+  provider                  String                 @default("custom")
+  authType                  String                 @default("smtp")
+  smtpHost                  String?
+  smtpPort                  Int?
+  smtpSecure                Boolean                @default(false)
+  smtpUsername              String?
+  smtpPassword              String?
+  imapHost                  String?
+  imapPort                  Int?
+  imapSecure                Boolean                @default(true)
+  imapUsername              String?
+  imapPassword              String?
+  oauthAccessToken          String?
+  oauthRefreshToken         String?
+  oauthExpiresAt            DateTime?
+  dailyLimit                Int                    @default(50)
+  maxDailyLimit             Int                    @default(50) // For ramp-up cap
+  sentToday                 Int                    @default(0)
+  isActive                  Boolean                @default(true)
+  isWarming                 Boolean                @default(false)
+  warmupDayCount            Int                    @default(0)
+  connectionStatus          String                 @default("unknown")
+  lastConnectionTest        DateTime?
+  currentlyUsedInCampaignId String?                @unique
+  warmingEmailsSent         Int                    @default(0)
+  warmupTargetReply         Int                    @default(30)
+  warmupGradualIncrease     Int                    @default(1)
+  warmupMaxDaily            Int                    @default(30)
+  fromName                  String?
+  signature                 String?
+  sendRate                  Int                    @default(1)
+  scheduleData              Json?
+  healthScore               String                 @default("new")
+  language                  String                 @default("en")
+  dateFormat                String                 @default("MM-DD-YYYY")
+  timezone                  String                 @default("America/New_York")
+  trackingDomain            String?
+  createdAt                 DateTime               @default(now())
+  updatedAt                 DateTime               @updatedAt
+  historyId                 String?
+  watchExpiration           BigInt?
+  lastError                 String?
+  watchExpiresAt            DateTime?
+  watchResourceId           String?
+  campaigns                 CampaignEmailAccount[]
+  sentEmails                SentEmail[]
+  conversations             UniboxConversation[]
+  uniboxMessages            UniboxMessage[]
+  syncState                 UniboxSyncState?
+  conversions               Conversion[]
+
+  @@unique([workspaceId, email])
+  @@index([workspaceId])
+}
+
+model Campaign {
+  id            String                 @id @default(uuid())
+  workspaceId   String
+  name          String
+  status        String                 @default("draft")
+  approvalStatus String                @default("draft") // draft, pending, approved, rejected
+  approvedBy    String?
+  createdAt     DateTime               @default(now())
+  updatedAt     DateTime               @updatedAt
+  progress      Int                    @default(0)
+  analytics     CampaignAnalytics?
+  contacts      CampaignContact[]
+  contactLists  CampaignContactList[]
+  emailAccounts CampaignEmailAccount[]
+  events        CampaignEvent[]
+  sequences     CampaignSequence[]
+  settings      CampaignSettings?
+  sentEmails    SentEmail[]
+  conversations UniboxConversation[]
+  conversions   Conversion[]
+
+  @@index([workspaceId])
+  @@index([status])
+}
+
+model CampaignSequence {
+  id            String      @id @default(uuid())
+  campaignId    String
+  stepNumber    Int
+  variantLetter String      @default("A")
+  subject       String
+  body          String
+  waitDays      Int         @default(0)
+  isActive      Boolean     @default(true)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  campaign      Campaign    @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  sentEmails    SentEmail[]
+
+  @@index([campaignId, stepNumber])
+}
+
+model CampaignSettings {
+  id                           String   @id @default(uuid())
+  campaignId                   String   @unique
+  scheduleTimezone             String   @default("America/New_York")
+  scheduleStart                String   @default("09:00")
+  scheduleEnd                  String   @default("17:00")
+  scheduleDays                 Int[]    @default([1, 2, 3, 4, 5])
+  dailyLimit                   Int?
+  stopOnReply                  Boolean  @default(true)
+  stopOnBounce                 Boolean  @default(true)
+  trackOpens                   Boolean  @default(true)
+  trackClicks                  Boolean  @default(true)
+  autoPauseOnOoo               Boolean  @default(true)
+  includeUnsubscribe           Boolean  @default(true)
+  useCustomDomain              Boolean  @default(false)
+  forwardRepliesTo             String?
+  warmupMode                   Boolean  @default(false)
+  createdAt                    DateTime @default(now())
+  updatedAt                    DateTime @updatedAt
+  bccEmail                     String?
+  ccEmail                      String?
+  evergreen                    Boolean  @default(false)
+  minInterval                  Int      @default(60)
+  naturalTiming                Boolean  @default(false)
+  oneTimeUnsubscribe           Boolean  @default(false)
+  oneTimeUnsubscribeText       String?
+  optimizeDelivery             Boolean  @default(false)
+  sendRate                     Int      @default(1)
+  minTimeGap                   Int      @default(0)
+  oneTimeUnsubscribeButtonText String?
+  oneTimeUnsubscribeButtonUrl  String?
+  oneTimeUnsubscribeSubtitle   String?
+  oneTimeUnsubscribeTitle      String?
+  optimizeDeliveryFirstOnly    Boolean  @default(false)
+  rotatingIps                  Boolean  @default(false)
+  campaign                     Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+}
+
+model CampaignAnalytics {
+  id            String   @id @default(uuid())
+  campaignId    String   @unique
+  totalContacts Int      @default(0)
+  sentCount     Int      @default(0)
+  openCount     Int      @default(0)
+  clickCount    Int      @default(0)
+  replyCount    Int      @default(0)
+  bounceCount   Int      @default(0)
+  totalRevenue  Float    @default(0)
+  updatedAt     DateTime @updatedAt
+  campaign      Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+}
+
+model CampaignContactList {
+  id         String      @id @default(uuid())
+  campaignId String
+  listId     String
+  addedAt    DateTime    @default(now())
+  campaign   Campaign    @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  list       ContactList @relation(fields: [listId], references: [id], onDelete: Cascade)
+
+  @@unique([campaignId, listId])
+}
+
+model CampaignEmailAccount {
+  id             String       @id @default(uuid())
+  campaignId     String
+  emailAccountId String
+  isPrimary      Boolean      @default(true)
+  dailyLimit     Int          @default(50)
+  addedAt        DateTime     @default(now())
+  campaign       Campaign     @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  emailAccount   EmailAccount @relation(fields: [emailAccountId], references: [id], onDelete: Cascade)
+
+  @@unique([campaignId, emailAccountId])
+}
+
+model CampaignContact {
+  id                     String    @id @default(uuid())
+  campaignId             String
+  contactId              String
+  currentStep            Int       @default(0)
+  status                 String    @default("pending")
+  lastSentAt             DateTime?
+  nextScheduledAt        DateTime?
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+  assignedEmailAccountId String?
+  messageIds             Json?
+  variantAssignments     Json?
+  campaign               Campaign  @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  contact                Contact   @relation(fields: [contactId], references: [id], onDelete: Cascade)
+
+  @@unique([campaignId, contactId])
+  @@index([campaignId])
+  @@index([contactId])
+  @@index([status])
+  @@index([nextScheduledAt])
+  @@index([campaignId, status, nextScheduledAt])
+}
+
+model SentEmail {
+  id             String            @id @default(uuid())
+  campaignId     String
+  sequenceId     String?
+  contactId      String
+  emailAccountId String
+  messageId      String?
+  subject        String
+  variant        String            @default("A")
+  sentAt         DateTime          @default(now())
+  openedAt       DateTime?
+  clickedAt      DateTime?
+  repliedAt      DateTime?
+  bouncedAt      DateTime?
+  bounceReason   String?
+  trackingId     String?           @unique
+  events         CampaignEvent[]
+  campaign       Campaign          @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  emailAccount   EmailAccount      @relation(fields: [emailAccountId], references: [id], onDelete: Cascade)
+  sequence       CampaignSequence? @relation(fields: [sequenceId], references: [id])
+
+  @@index([campaignId])
+  @@index([messageId])
+  @@index([sentAt])
+  @@index([emailAccountId, sentAt])
+}
+
+model CampaignEvent {
+  id          String    @id @default(uuid())
+  campaignId  String
+  contactId   String
+  sentEmailId String
+  eventType   String
+  metadata    Json?
+  timestamp   DateTime  @default(now())
+  campaign    Campaign  @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  sentEmail   SentEmail @relation(fields: [sentEmailId], references: [id], onDelete: Cascade)
+
+  @@index([campaignId, timestamp])
+  @@index([contactId])
+  @@index([sentEmailId])
+  @@index([eventType])
+}
+
+model EmailTemplate {
+  id          String   @id @default(uuid())
+  workspaceId String
+  name        String
+  subject     String
+  body        String
+  category    String?
+  isDefault   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([workspaceId])
+}
+
+model UniboxConversation {
+  id                   String                    @id @default(uuid())
+  workspaceId          String                    @map("workspace_id")
+  leadId               String                    @map("lead_id")
+  leadEmail            String                    @map("lead_email")
+  leadName             String?                   @map("lead_name")
+  leadCompany          String?                   @map("lead_company")
+  campaignId           String?                   @map("campaign_id")
+  sequenceId           String?                   @map("sequence_id")
+  emailAccountId       String                    @map("email_account_id")
+  status               String                    @default("active")
+  interestLevel        String                    @default("neutral") @map("interest_level")
+  priority             String                    @default("normal")
+  lastMessageAt        DateTime                  @default(now()) @map("last_message_at")
+  lastMessagePreview   String?                   @map("last_message_preview")
+  lastMessageDirection String?                   @map("last_message_direction")
+  unreadCount          Int                       @default(0) @map("unread_count")
+  totalMessages        Int                       @default(0) @map("total_messages")
+  firstContactAt       DateTime                  @default(now()) @map("first_contact_at")
+  assignedTo           String?                   @map("assigned_to")
+  labels               Json?                     @default("[]")
+  customFields         Json?                     @map("custom_fields")
+  snoozedUntil         DateTime?                 @map("snoozed_until")
+  createdAt            DateTime                  @default(now()) @map("created_at")
+  updatedAt            DateTime                  @updatedAt @map("updated_at")
+  activities           UniboxActivity[]
+  conversationLabels   UniboxConversationLabel[]
+  campaign             Campaign?                 @relation(fields: [campaignId], references: [id])
+  emailAccount         EmailAccount              @relation(fields: [emailAccountId], references: [id], onDelete: Cascade)
+  contact              Contact                   @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  messages             UniboxMessage[]
+  notes                UniboxNote[]
+
+  @@index([workspaceId])
+  @@index([leadEmail])
+  @@index([campaignId])
+  @@index([status])
+  @@index([lastMessageAt])
+  @@index([assignedTo])
+  @@map("unibox_conversations")
+}
+
+model UniboxMessage {
+  id               String             @id @default(uuid())
+  conversationId   String             @map("conversation_id")
+  workspaceId      String             @map("workspace_id")
+  emailAccountId   String             @map("email_account_id")
+  messageId        String             @unique @map("message_id")
+  threadId         String?            @map("thread_id")
+  inReplyTo        String?            @map("in_reply_to")
+  references       String[]           @map("references")
+  direction        String             @map("direction")
+  fromEmail        String             @map("from_email")
+  fromName         String?            @map("from_name")
+  toEmails         Json?              @map("to_emails")
+  ccEmails         Json?              @map("cc_emails")
+  bccEmails        Json?              @map("bcc_emails")
+  subject          String?
+  bodyHtml         String?            @map("body_html")
+  bodyText         String?            @map("body_text")
+  bodyPreview      String?            @map("body_preview")
+  attachments      Json?              @default("[]")
+  headers          Json?
+  status           String             @default("delivered")
+  isRead           Boolean            @default(false) @map("is_read")
+  isStarred        Boolean            @default(false) @map("is_starred")
+  isArchived       Boolean            @default(false) @map("is_archived")
+  sentAt           DateTime           @default(now()) @map("sent_at")
+  receivedAt       DateTime           @default(now()) @map("received_at")
+  openedAt         DateTime?          @map("opened_at")
+  clickedAt        DateTime?          @map("clicked_at")
+  openCount        Int                @default(0) @map("open_count")
+  clickCount       Int                @default(0) @map("click_count")
+  linksClicked     Json?              @map("links_clicked")
+  campaignStepId   String?            @map("campaign_step_id")
+  sequenceStep     Int?               @map("sequence_step")
+  aiSentiment      String?            @map("ai_sentiment")
+  aiSummary        String?            @map("ai_summary")
+  aiSuggestedReply String?            @map("ai_suggested_reply")
+  scheduledAt      DateTime?          @map("scheduled_at")
+  createdAt        DateTime           @default(now()) @map("created_at")
+  updatedAt        DateTime           @updatedAt @map("updated_at")
+  conversation     UniboxConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  emailAccount     EmailAccount       @relation(fields: [emailAccountId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId])
+  @@index([workspaceId])
+  @@index([messageId])
+  @@index([threadId])
+  @@index([direction])
+  @@index([sentAt])
+  @@index([status])
+  @@index([scheduledAt])
+  @@map("unibox_messages")
+}
+
+model UniboxLabel {
+  id            String                    @id @default(uuid())
+  workspaceId   String                    @map("workspace_id")
+  name          String
+  color         String
+  description   String?
+  isSystem      Boolean                   @default(false) @map("is_system")
+  createdAt     DateTime                  @default(now()) @map("created_at")
+  conversations UniboxConversationLabel[]
+
+  @@unique([workspaceId, name])
+  @@map("unibox_labels")
+}
+
+model UniboxConversationLabel {
+  conversationId String             @map("conversation_id")
+  labelId        String             @map("label_id")
+  appliedAt      DateTime           @default(now()) @map("applied_at")
+  appliedBy      String?            @map("applied_by")
+  conversation   UniboxConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  label          UniboxLabel        @relation(fields: [labelId], references: [id], onDelete: Cascade)
+
+  @@id([conversationId, labelId])
+  @@map("unibox_conversation_labels")
+}
+
+model UniboxFilter {
+  id          String   @id @default(uuid())
+  workspaceId String   @map("workspace_id")
+  userId      String   @map("user_id")
+  name        String
+  filters     Json?
+  isDefault   Boolean  @default(false) @map("is_default")
+  isShared    Boolean  @default(false) @map("is_shared")
+  sortBy      String?  @map("sort_by")
+  sortOrder   String?  @default("desc") @map("sort_order")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("unibox_filters")
+}
+
+model UniboxSyncState {
+  id                String       @id @default(uuid())
+  emailAccountId    String       @unique @map("email_account_id")
+  workspaceId       String       @map("workspace_id")
+  provider          String
+  lastSyncAt        DateTime     @default(now()) @map("last_sync_at")
+  lastHistoryId     String?      @map("last_history_id")
+  lastSyncToken     String?      @map("last_sync_token")
+  lastUid           Int?         @map("last_uid")
+  syncStatus        String       @default("idle") @map("sync_status")
+  errorMessage      String?      @map("error_message")
+  errorCount        Int          @default(0) @map("error_count")
+  nextSyncAt        DateTime     @default(now()) @map("next_sync_at")
+  fullSyncCompleted Boolean      @default(false) @map("full_sync_completed")
+  createdAt         DateTime     @default(now()) @map("created_at")
+  updatedAt         DateTime     @updatedAt @map("updated_at")
+  emailAccount      EmailAccount @relation(fields: [emailAccountId], references: [id], onDelete: Cascade)
+
+  @@map("unibox_sync_state")
+}
+
+model UniboxActivity {
+  id             String             @id @default(uuid())
+  conversationId String             @map("conversation_id")
+  workspaceId    String             @map("workspace_id")
+  userId         String?            @map("user_id")
+  activityType   String             @map("activity_type")
+  metadata       Json?
+  createdAt      DateTime           @default(now()) @map("created_at")
+  conversation   UniboxConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+  @@map("unibox_activities")
+}
+
+model UniboxNote {
+  id             String             @id @default(uuid())
+  conversationId String             @map("conversation_id")
+  userId         String             @map("user_id")
+  content        String
+  isPrivate      Boolean            @default(false) @map("is_private")
+  createdAt      DateTime           @default(now()) @map("created_at")
+  updatedAt      DateTime           @updatedAt @map("updated_at")
+  conversation   UniboxConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@map("unibox_notes")
+}
+
+model UniboxTemplate {
+  id          String   @id @default(uuid())
+  workspaceId String   @map("workspace_id")
+  userId      String   @map("user_id")
+  name        String
+  subject     String?
+  bodyHtml    String?  @map("body_html")
+  bodyText    String?  @map("body_text")
+  variables   Json?    @default("[]")
+  category    String?
+  isShared    Boolean  @default(true) @map("is_shared")
+  usageCount  Int      @default(0) @map("usage_count")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("unibox_templates")
+}
+
+model ExclusionDomain {
+  id          String   @id @default(uuid())
+  workspaceId String
+  domain      String
+  createdAt   DateTime @default(now())
+
+  @@unique([workspaceId, domain])
+  @@index([workspaceId])
+}
+
+model HunterSession {
+  id              String         @id @default(uuid())
+  workspaceId     String
+  name            String         @default("Unnamed Session")
+  status          String         @default("pending")
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  urls            String[]
+  processedUrls   String[]
+  failedUrls      String[]
+  totalUrls       Int            @default(0)
+  processedCount  Int            @default(0)
+  failedCount     Int            @default(0)
+  emailsFound     Int            @default(0)
+  executivesFound Int            @default(0)
+  results         HunterResult[]
+
+  @@index([workspaceId])
+}
+
+model HunterResult {
+  id          String        @id @default(uuid())
+  sessionId   String
+  domain      String
+  email       String
+  firstName   String?
+  lastName    String?
+  position    String?
+  seniority   String?
+  department  String?
+  confidence  Int?
+  phone       String?
+  linkedin    String?
+  twitter     String?
+  isExecutive Boolean       @default(false)
+  createdAt   DateTime      @default(now())
+  session     HunterSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId])
+  @@index([email])
+}
+
+model HunterTemplate {
+  id          String   @id @default(uuid())
+  workspaceId String
+  name        String
+  domains     String[]
+  createdAt   DateTime @default(now())
+
+  @@index([workspaceId])
+}
+
+model HunterApiKey {
+  id           String    @id @default(uuid())
+  workspaceId  String
+  key          String
+  hasError     Boolean   @default(false)
+  markedBadAt  DateTime?
+  requestCount Int       @default(0)
+  successCount Int       @default(0)
+  errorCount   Int       @default(0)
+  remaining    Int?
+  lastUsed     DateTime?
+  addedAt      DateTime  @default(now())
+
+  @@index([workspaceId])
+}
+
+model Integration {
+  id          String   @id @default(uuid())
+  workspaceId String
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  apiKey      String?
+  config      Json?
+  name        String
+  slug        String
+
+  @@unique([workspaceId, slug])
+  @@index([workspaceId])
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String?   @unique
+  emailVerified DateTime?
+  image         String?
+  password      String?
+  workspaceId   String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  role          UserRole  @default(SDR)
+  accounts      Account[]
+  sessions      Session[]
+  activityLogs  ActivityLog[]
+  assignedContacts Contact[]
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model GlobalBlacklist {
+  id          String   @id @default(uuid())
+  workspaceId String
+  email       String
+  reason      String   @default("bounce") // bounce, complaint, manual
+  createdAt   DateTime @default(now())
+
+  @@unique([workspaceId, email])
+  @@index([email])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model UserSettings {
+  id        String   @id @default(uuid())
+  userId    String   @unique @map("user_id")
+  data      Json
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("user_settings")
+  @@index([userId])
+}
+
+model ActivityLog {
+  id          String   @id @default(uuid())
+  workspaceId String
+  userId      String?
+  action      String   // e.g., "CAMPAIGN_CREATED", "EMAIL_SENT"
+  entityType  String   // e.g., "CAMPAIGN", "CONTACT"
+  entityId    String?
+  metadata    Json?
+  createdAt   DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id])
+
+  @@index([workspaceId])
+  @@index([userId])
+  @@index([action])
+  @@index([createdAt])
+}
+
+
+
+model DeliverabilityCheck {
+  id          String   @id @default(uuid())
+  workspaceId String
+  domain      String
+  type        String   // SPF, DKIM, DMARC
+  status      String   // pass, fail, warning
+  record      String?  // The actual record found
+  details     String?  // Explanation or error message
+  checkedAt   DateTime @default(now())
+
+  @@index([workspaceId])
+  @@index([domain])
+}
+
+model BlacklistMonitor {
+  id          String   @id @default(uuid())
+  workspaceId String
+  domain      String   // or IP
+  blacklist   String   // e.g. zen.spamhaus.org
+  isListed    Boolean  @default(false)
+  details     String?
+  checkedAt   DateTime @default(now())
+
+  @@index([workspaceId])
+  @@index([domain])
+}
+
+enum UserRole {
+  ADMIN
+  MANAGER
+  SDR
+}
+
+model Conversion {
+  id             String   @id @default(uuid())
+  campaignId     String
+  contactId      String
+  emailAccountId String?
+  amount         Float
+  currency       String   @default("USD")
+  convertedAt    DateTime @default(now())
+  
+  campaign       Campaign     @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  contact        Contact      @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  emailAccount   EmailAccount? @relation(fields: [emailAccountId], references: [id])
+
+  @@index([campaignId])
+  @@index([contactId])
+  @@index([convertedAt])
+}

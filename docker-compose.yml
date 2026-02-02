@@ -1,0 +1,77 @@
+version: '3.8'
+
+services:
+  # PostgreSQL Database
+  db:
+    image: postgres:15-alpine
+    container_name: cold-email-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: postgres
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U postgres" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Redis for Queue & Rate Limiting
+  redis:
+    image: redis:alpine
+    container_name: cold-email-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Cold Email App
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: cold-email-app
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - DATABASE_URL=postgresql://postgres:password@db:5432/coldmail
+      - REDIS_URL=redis://redis:6379
+      - NODE_ENV=production
+    env_file:
+      - .env.local
+    depends_on:
+      - db
+      - redis
+
+  # Email Worker
+  worker:
+    build: .
+    command: npm run worker
+    restart: unless-stopped
+    environment:
+      - DATABASE_URL=postgresql://postgres:password@db:5432/coldmail
+      - REDIS_URL=redis://redis:6379
+      - NODE_ENV=production
+    env_file:
+      - .env.local
+    depends_on:
+      - db
+      - redis
+
+volumes:
+  postgres_data:
+    external: true
+    name: coldemail_postgres_data
+  redis_data:
+    driver: local

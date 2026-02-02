@@ -1,0 +1,72 @@
+
+[1m[46m RUN [49m[22m [36mv4.0.18 [39m[90mD:/TikTok_Profile_Manager/dist/COLD EMAIL APP/cold-email-app[39m
+
+[90mstderr[2m | src/lib/campaign-processor.verify.test.ts[2m > [22m[2mCampaign Processor Logic Verification[2m > [22m[2mshould send Step 1 first (not next step) and schedule Step 2 correctly
+[22m[39mError sending to test@example.com: TypeError: Cannot read properties of undefined (reading 'id')
+    at Module.processCampaign (D:/TikTok_Profile_Manager/dist/COLD EMAIL APP/cold-email-app/src/lib/campaign-processor.ts:533:54)
+[90m    at processTicksAndRejections (node:internal/process/task_queues:105:5)[39m
+    at D:/TikTok_Profile_Manager/dist/COLD EMAIL APP/cold-email-app/src/lib/campaign-processor.verify.test.ts:114:9
+    at [90mfile:///D:/TikTok_Profile_Manager/dist/COLD%20EMAIL%20APP/cold-email-app/[39mnode_modules/[4m@vitest[24m/runner/dist/index.js:915:20
+
+[90mstdout[2m | src/lib/campaign-processor.verify.test.ts[2m > [22m[2mCampaign Processor Logic Verification[2m > [22m[2mshould send Step 1 first (not next step) and schedule Step 2 correctly
+[22m[39mUpdate Calls: [
+  [
+    {
+      "where": {
+        "id": "cc1"
+      },
+      "data": {
+        "currentStep": 2,
+        "status": "active",
+        "messageIds": {
+          "1": "test-message-id"
+        },
+        "lastSentAt": "2026-01-29T06:15:52.566Z",
+        "nextScheduledAt": "2026-01-29T06:25:52.566Z"
+      }
+    }
+  ]
+]
+Next Scheduled At: [35m2026-01-29T06:25:52.566Z[39m
+Diff Minutes: [33m9.9998[39m
+
+[90mstdout[2m | src/lib/campaign-processor.verify.test.ts[2m > [22m[2mCampaign Processor Logic Verification[2m > [22m[2mshould correctly handle hours and minutes in delay
+[22m[39mStarting Test 2
+
+[90mstderr[2m | src/lib/campaign-processor.verify.test.ts[2m > [22m[2mCampaign Processor Logic Verification[2m > [22m[2mshould correctly handle hours and minutes in delay
+[22m[39mError sending to test2@example.com: TypeError: Cannot read properties of undefined (reading 'id')
+    at Module.processCampaign (D:/TikTok_Profile_Manager/dist/COLD EMAIL APP/cold-email-app/src/lib/campaign-processor.ts:533:54)
+[90m    at processTicksAndRejections (node:internal/process/task_queues:105:5)[39m
+    at D:/TikTok_Profile_Manager/dist/COLD EMAIL APP/cold-email-app/src/lib/campaign-processor.verify.test.ts:191:9
+    at [90mfile:///D:/TikTok_Profile_Manager/dist/COLD%20EMAIL%20APP/cold-email-app/[39mnode_modules/[4m@vitest[24m/runner/dist/index.js:915:20
+
+[90mstdout[2m | src/lib/campaign-processor.verify.test.ts[2m > [22m[2mCampaign Processor Logic Verification[2m > [22m[2mshould correctly handle hours and minutes in delay
+[22m[39mTest 2 Update Calls: [
+  [
+    {
+      "where": {
+        "id": "cc2"
+      },
+      "data": {
+        "currentStep": 3,
+        "status": "active",
+        "messageIds": {
+          "2": "test-message-id"
+        },
+        "lastSentAt": "2026-01-29T06:15:52.580Z",
+        "nextScheduledAt": "2026-01-30T08:45:52.580Z"
+      }
+    }
+  ]
+]
+Test 2 NextScheduledAt: [35m2026-01-30T08:45:52.580Z[39m
+Expected Delay Ms: [33m95400000[39m
+Actual Diff Ms: [33m95399999[39m
+
+ [32m✓[39m src/lib/campaign-processor.verify.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 23[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m1 passed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[32m2 passed[39m[22m[90m (2)[39m
+[2m   Start at [22m 02:15:49
+[2m   Duration [22m 2.84s[2m (transform 218ms, setup 229ms, import 234ms, tests 23ms, environment 1.48s)[22m
+
